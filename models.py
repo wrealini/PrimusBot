@@ -8,6 +8,7 @@ class User(models.Model):
     name = fields.CharField(max_length=50)      # user name
     pfp = fields.CharField(max_length=100)      # profile picture url
     dorl = fields.BooleanField()                # dark or light mode
+    datacont = fields.JSONField()               # data controlled entirely by the app
 
 class PlayerCharacter(models.Model):
     id = fields.IntField(pk=True)

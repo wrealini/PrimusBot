@@ -53,7 +53,8 @@ async def main(request: Request) -> RedirectResponse | None:
                     "discord":'',
                     "name":user_info.get("name") or user_info.get("email", ""),
                     "pfp":DEFAULT_PFP,
-                    "dorl":False}
+                    "dorl":False,
+                    "datacont":{"mypcs":[]}}
     user_db_info = await models.User.get_or_create(defaults=user_db_info, email=user_info.get("email", ""))
     
     with ui.header().classes(replace='row items-center') as main_header:
@@ -66,11 +67,47 @@ async def main(request: Request) -> RedirectResponse | None:
             unlabel = ui.label(f'Hi {user_db_info[0].name}!')
             pfp = ui.image(user_db_info[0].pfp).classes('rounded-full size-8 ml-4')
 
+    async def create_pc():
+        new_pc = {"userid":user_db_info[0].id,
+                  "name":"New Character",
+                  "icon":DEFAULT_PFP,
+                  "approved":False,
+                  "dataappr":{},
+                  "dataunap":{},
+                  "datacont":{}}
+        new_pc = await models.PlayerCharacter.get_or_create(defaults=new_pc, name="New Character")
+        if new_pc[1]:
+            user_db_info[0].datacont["mypcs"].append(new_pc[0].id)
+            await user_db_info[0].save()
+            print("new character created!")
+            print(new_pc[0].id)
+        print("current list of all user's characters names:")
+        my_pcs_dict = await models.PlayerCharacter.in_bulk(user_db_info[0].datacont["mypcs"])
+        for pcid in user_db_info[0].datacont["mypcs"]:
+            print(my_pcs_dict[pcid].name)
+
+
+    if user_db_info[1]:
+        await create_pc()
+
     with ui.left_drawer().classes('bg-blue-100 dark:bg-gray-800').set_value(False) as left_drawer:
-        ui.label('Left menu')
+        with ui.grid(columns=1).classes('items-start w-full'):
+            ui.label('My Characters')
+            my_pcs_dict = await models.PlayerCharacter.in_bulk(user_db_info[0].datacont["mypcs"])
+            first_pcid = True
+            with ui.card() as my_pcs_card:
+                for pcid in user_db_info[0].datacont["mypcs"]:
+                    with ui.row().classes('items-center gap-2'):
+                        ui.icon('drag_indicator').classes('handle cursor-grab active:cursor-grabbing')
+                        ui.radio({pcid:''},value=first_pcid)
+                        first_pcid = False
+                        ui.image(my_pcs_dict[pcid].icon).classes('rounded-full size-8')
+                        ui.label(my_pcs_dict[pcid].name)
+            my_pcs_card.make_sortable(handle='.handle')
+            ui.button('Create Character', on_click=create_pc)
 
     with ui.right_drawer().classes('bg-blue-100 dark:bg-gray-800').set_value(False) as right_drawer:
-        with ui.grid(columns=1).classes('items-start'):
+        with ui.grid(columns=1).classes('items-start w-full'):
             untextbox = ui.input(label='Update Username', placeholder='Start typing...',
                 validation={'Username must be between 3 and 40 characters': lambda value: len(value) < 41 and len(value) > 2})
             async def update_username():
@@ -162,40 +199,40 @@ async def main(request: Request) -> RedirectResponse | None:
                     with ui.link(target='https://www.worldanvil.com/w/planescape-orenji/c/player-s-handbook-category'):
                         ui.image('https://wa-cdn.nyc3.digitaloceanspaces.com/user-data/production/254fe151-4fe6-4bcc-aa04-5d4d1174c22b/uploads/images/2d76932ee1e50c4f7853721662dbadf7.png').classes('w-75')
         with ui.tab_panel('Player Dashboard'):
-            ui.label('Active Characters').classes('text-xl')
-            with ui.grid(columns=3).classes('items-start'):
-                actcharactercards = [ui.card().tight().classes('bg-blue-100 dark:bg-gray-800')] * 9
-                for i in range(0, 9):
-                    if i > 0:
-                        actcharactercards[i] = ui.card().tight().classes('bg-blue-100 dark:bg-gray-800')
-                    # actcharactercards[i].visible = False
-                    with actcharactercards[i]:
-                        with ui.image('https://wa-cdn.nyc3.cdn.digitaloceanspaces.com/assets/prod/prodromos-client/images/WorldCover_Default.jpg').classes('w-128 h-32'):
-                            ui.image(DEFAULT_PFP).classes('rounded-full size-26 ml-4 mt-4')
-                            ui.label('Unnamed Character').classes('ml-40 mr-4 mt-16 text-lg w-full')
-                        with ui.card_section():
-                            with ui.grid(columns=2).classes('items-start'):
-                                ui.button('View')
-                                ui.button('Edit')
-
-            ui.separator()
-
-            ui.label('Proposed Characters').classes('text-xl')
-            with ui.grid(columns=3).classes('items-start'):
-                wipcharactercards = [ui.card().tight().classes('bg-blue-100 dark:bg-gray-800')] * 3
-                for i in range(0, 3):
-                    if i > 0:
-                        wipcharactercards[i] = ui.card().tight().classes('bg-blue-100 dark:bg-gray-800')
-                    # wipcharactercards[i].visible = False
-                    with wipcharactercards[i]:
-                        with ui.image('https://wa-cdn.nyc3.cdn.digitaloceanspaces.com/assets/prod/prodromos-client/images/WorldCover_Default.jpg').classes('w-128 h-32'):
-                            ui.image(DEFAULT_PFP).classes('rounded-full size-26 ml-4 mt-4')
-                            ui.label('Unnamed Character').classes('ml-40 mr-4 mt-16 text-lg w-full')
-                        with ui.card_section():
-                            with ui.grid(columns=2).classes('items-start'):
-                                ui.button('Edit')
-                                ui.button('Delete')
-            ui.button('Create New Character').classes('w-full')
+            with ui.tabs() as player_tabs:
+                ui.tab('Creation')
+                ui.tab('Overview')
+                ui.tab('Classes')
+                ui.tab('Feats')
+                ui.tab('Equipment')
+                ui.tab('Bastions')
+            with ui.tab_panels(player_tabs, value='Creation').classes('w-full'):
+                with ui.tab_panel('Creation'):
+                    with ui.stepper().props('vertical').classes('w-full') as stepper:
+                        with ui.step('Preheat'):
+                            ui.label('Preheat the oven to 350 degrees')
+                            with ui.stepper_navigation():
+                                ui.button('Next', on_click=stepper.next)
+                        with ui.step('Ingredients'):
+                            ui.label('Mix the ingredients')
+                            with ui.stepper_navigation():
+                                ui.button('Next', on_click=stepper.next)
+                                ui.button('Back', on_click=stepper.previous).props('flat')
+                        with ui.step('Bake'):
+                            ui.label('Bake for 20 minutes')
+                            with ui.stepper_navigation():
+                                ui.button('Done', on_click=lambda: ui.notify('Yay!', type='positive'))
+                                ui.button('Back', on_click=stepper.previous).props('flat')
+                with ui.tab_panel('Overview'):
+                    ui.label('Content of Overview')
+                with ui.tab_panel('Classes'):
+                    ui.label('Content of Classes')
+                with ui.tab_panel('Feats'):
+                    ui.label('Content of Feats')
+                with ui.tab_panel('Equipment'):
+                    ui.label('Content of Equipment')
+                with ui.tab_panel('Bastions'):
+                    ui.label('Content of Bastions')
         with ui.tab_panel('Dungeon Master Dashboard'):
             ui.label('Content of My Games')
             
