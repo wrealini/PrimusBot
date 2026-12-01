@@ -57,7 +57,7 @@ async def main(request: Request) -> RedirectResponse | None:
                     "datacont":{"mypcs":[]}}
     user_db_info = await models.User.get_or_create(defaults=user_db_info, email=user_info.get("email", ""))
     
-    with ui.header().classes(replace='row items-center') as main_header:
+    with ui.header(fixed=False).classes(replace='row items-center') as main_header:
         ui.button(on_click=lambda: left_drawer.toggle(), icon='menu').props('flat color=white')
         with ui.tabs() as major_tabs:
             ui.tab('Home')
@@ -86,24 +86,21 @@ async def main(request: Request) -> RedirectResponse | None:
         for pcid in user_db_info[0].datacont["mypcs"]:
             print(my_pcs_dict[pcid].name)
 
-
     if user_db_info[1]:
         await create_pc()
 
     with ui.left_drawer().classes('bg-blue-100 dark:bg-gray-800').set_value(False) as left_drawer:
         with ui.grid(columns=1).classes('items-start w-full'):
             ui.label('My Characters')
-            my_pcs_dict = await models.PlayerCharacter.in_bulk(user_db_info[0].datacont["mypcs"])
-            first_pcid = True
-            with ui.card() as my_pcs_card:
-                for pcid in user_db_info[0].datacont["mypcs"]:
-                    with ui.row().classes('items-center gap-2'):
-                        ui.icon('drag_indicator').classes('handle cursor-grab active:cursor-grabbing')
-                        ui.radio({pcid:''},value=first_pcid)
-                        first_pcid = False
-                        ui.image(my_pcs_dict[pcid].icon).classes('rounded-full size-8')
-                        ui.label(my_pcs_dict[pcid].name)
-            my_pcs_card.make_sortable(handle='.handle')
+            options = user_db_info[0].datacont["mypcs"]
+            my_pcs_dict = await models.PlayerCharacter.in_bulk(options)
+            with ui.card():
+                radio = ui.radio({x: '' for x in options},value=options[0])
+                for x in range(len(options)):
+                    with ui.teleport(f'#{radio.html_id} > div:nth-child({x+1}) .q-radio__label'):
+                        with ui.row().classes('items-center gap-2'):
+                            ui.image(my_pcs_dict[options[x]].icon).classes('rounded-full size-8')
+                            ui.label(my_pcs_dict[options[x]].name)
             ui.button('Create Character', on_click=create_pc)
 
     with ui.right_drawer().classes('bg-blue-100 dark:bg-gray-800').set_value(False) as right_drawer:
