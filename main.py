@@ -59,18 +59,16 @@ async def main(request: Request) -> RedirectResponse | None:
                     "datacont":{"mypcs":[]}}
     user_db_info = await models.User.get_or_create(defaults=user_db_info, email=user_info.get("email", ""))
 
-    async def create_pc():
-        new_pc = {"userid":user_db_info[0].id,
-                  "name":"New Character",
-                  "icon":DEFAULT_PFP,
-                  "approved":False,
-                  "dataappr":{},
-                  "dataunap":{},
-                  "datacont":{}}
-        new_pc = await models.PlayerCharacter.get_or_create(defaults=new_pc, name="New Character")
+    new_pc_defaults = {"userid":user_db_info[0].id,
+                "name":"New Character",
+                "icon":DEFAULT_PFP,
+                "approved":False,
+                "dataappr":{},
+                "dataunap":{},
+                "datacont":{}}
 
     if user_db_info[1]:
-        await create_pc()
+        await models.PlayerCharacter.get_or_create(defaults=new_pc_defaults, name="New Character")
     
     with ui.header(fixed=False).classes(replace='row items-center') as main_header:
         ui.button(on_click=lambda: left_drawer.toggle(), icon='menu').props('flat color=white')
@@ -87,14 +85,33 @@ async def main(request: Request) -> RedirectResponse | None:
             ui.label('My Characters')
             my_pcs_list = await models.PlayerCharacter.filter(userid=user_db_info[0].id)
             my_pcs_list.sort(key=model_name)
+            my_pcs_imgs = {}
+            my_pcs_lbls = {}
             with ui.card():
-                radio = ui.radio({x: '' for x in my_pcs_list},value=my_pcs_list[0])
+                pcsradio = ui.radio({x: '' for x in my_pcs_list},value=my_pcs_list[0])
                 for x in range(len(my_pcs_list)):
-                    with ui.teleport(f'#{radio.html_id} > div:nth-child({x+1}) .q-radio__label'):
+                    with ui.teleport(f'#{pcsradio.html_id} > div:nth-child({x+1}) .q-radio__label'):
                         with ui.row().classes('items-center gap-2'):
-                            ui.image(my_pcs_list[x].icon).classes('rounded-full size-8')
-                            ui.label(my_pcs_list[x].name)
-            ui.button('Create Character', on_click=create_pc)
+                            my_pcs_imgs[my_pcs_list[x].id] = ui.image(my_pcs_list[x].icon).classes('rounded-full size-8')
+                            my_pcs_lbls[my_pcs_list[x].id] = ui.label(my_pcs_list[x].name)
+            async def create_pc():
+                x = len(my_pcs_list)
+                if x >= 10:
+                    new_pc_button.disable()
+                    return
+                new_pc = await models.PlayerCharacter.get_or_create(defaults=new_pc_defaults, name="New Character")
+                if new_pc[1]:
+                    my_pcs_list.append(new_pc[0])
+                    pcsradio.set_options({x: '' for x in my_pcs_list})
+                    with ui.teleport(f'#{pcsradio.html_id} > div:nth-child({x+1}) .q-radio__label'):
+                        with ui.row().classes('items-center gap-2'):
+                            my_pcs_imgs[my_pcs_list[x].id] = ui.image(my_pcs_list[x].icon).classes('rounded-full size-8')
+                            my_pcs_lbls[my_pcs_list[x].id] = ui.label(my_pcs_list[x].name)
+                    if x >= 10:
+                        new_pc_button.disable()
+            new_pc_button = ui.button('Create Character', on_click=create_pc)
+            if len(my_pcs_list) >= 10:
+                new_pc_button.disable()
 
     with ui.right_drawer().classes('bg-blue-100 dark:bg-gray-800').set_value(False) as right_drawer:
         with ui.grid(columns=1).classes('items-start w-full'):
@@ -199,10 +216,18 @@ async def main(request: Request) -> RedirectResponse | None:
             with ui.tab_panels(player_tabs, value='Creation').classes('w-full'):
                 with ui.tab_panel('Creation'):
                     with ui.stepper().props('vertical').classes('w-full') as stepper:
-                        with ui.step('Preheat'):
-                            ui.label('Preheat the oven to 350 degrees')
-                            with ui.stepper_navigation():
-                                ui.button('Next', on_click=stepper.next)
+                        with ui.step('Name Your Character'):
+                            pcntextbox = ui.input(label='Update Character Name', placeholder='Start typing...',
+                                validation={'Character name must be between 3 and 40 characters': lambda value: len(value) < 41 and len(value) > 2}).classes('w-lg')
+                            if pcsradio.value.name != "New Character":
+                                pcntextbox.value = pcsradio.value.name
+                            async def update_pc_name():
+                                if pcntextbox.validate():
+                                    pcsradio.value.name = pcntextbox.value
+                                    await pcsradio.value.save()
+                                    my_pcs_lbls[pcsradio.value.id].set_text(pcsradio.value.name)
+                                    stepper.next()
+                            pcntextbox.on('keydown.enter',update_pc_name)
                         with ui.step('Ingredients'):
                             ui.label('Mix the ingredients')
                             with ui.stepper_navigation():
