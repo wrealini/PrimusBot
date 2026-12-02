@@ -39,6 +39,8 @@ oauth.register(
 
 DEFAULT_PFP = 'https://i.imgur.com/tdi3NGa.png'
 
+def model_name(e):
+    return e.name
 
 @ui.page('/')
 async def main(request: Request) -> RedirectResponse | None:
@@ -56,6 +58,19 @@ async def main(request: Request) -> RedirectResponse | None:
                     "dorl":False,
                     "datacont":{"mypcs":[]}}
     user_db_info = await models.User.get_or_create(defaults=user_db_info, email=user_info.get("email", ""))
+
+    async def create_pc():
+        new_pc = {"userid":user_db_info[0].id,
+                  "name":"New Character",
+                  "icon":DEFAULT_PFP,
+                  "approved":False,
+                  "dataappr":{},
+                  "dataunap":{},
+                  "datacont":{}}
+        new_pc = await models.PlayerCharacter.get_or_create(defaults=new_pc, name="New Character")
+
+    if user_db_info[1]:
+        await create_pc()
     
     with ui.header(fixed=False).classes(replace='row items-center') as main_header:
         ui.button(on_click=lambda: left_drawer.toggle(), icon='menu').props('flat color=white')
@@ -67,40 +82,18 @@ async def main(request: Request) -> RedirectResponse | None:
             unlabel = ui.label(f'Hi {user_db_info[0].name}!')
             pfp = ui.image(user_db_info[0].pfp).classes('rounded-full size-8 ml-4')
 
-    async def create_pc():
-        new_pc = {"userid":user_db_info[0].id,
-                  "name":"New Character",
-                  "icon":DEFAULT_PFP,
-                  "approved":False,
-                  "dataappr":{},
-                  "dataunap":{},
-                  "datacont":{}}
-        new_pc = await models.PlayerCharacter.get_or_create(defaults=new_pc, name="New Character")
-        if new_pc[1]:
-            user_db_info[0].datacont["mypcs"].append(new_pc[0].id)
-            await user_db_info[0].save()
-            print("new character created!")
-            print(new_pc[0].id)
-        print("current list of all user's characters names:")
-        my_pcs_dict = await models.PlayerCharacter.in_bulk(user_db_info[0].datacont["mypcs"])
-        for pcid in user_db_info[0].datacont["mypcs"]:
-            print(my_pcs_dict[pcid].name)
-
-    if user_db_info[1]:
-        await create_pc()
-
     with ui.left_drawer().classes('bg-blue-100 dark:bg-gray-800').set_value(False) as left_drawer:
         with ui.grid(columns=1).classes('items-start w-full'):
             ui.label('My Characters')
-            options = user_db_info[0].datacont["mypcs"]
-            my_pcs_dict = await models.PlayerCharacter.in_bulk(options)
+            my_pcs_list = await models.PlayerCharacter.filter(userid=user_db_info[0].id)
+            my_pcs_list.sort(key=model_name)
             with ui.card():
-                radio = ui.radio({x: '' for x in options},value=options[0])
-                for x in range(len(options)):
+                radio = ui.radio({x: '' for x in my_pcs_list},value=my_pcs_list[0])
+                for x in range(len(my_pcs_list)):
                     with ui.teleport(f'#{radio.html_id} > div:nth-child({x+1}) .q-radio__label'):
                         with ui.row().classes('items-center gap-2'):
-                            ui.image(my_pcs_dict[options[x]].icon).classes('rounded-full size-8')
-                            ui.label(my_pcs_dict[options[x]].name)
+                            ui.image(my_pcs_list[x].icon).classes('rounded-full size-8')
+                            ui.label(my_pcs_list[x].name)
             ui.button('Create Character', on_click=create_pc)
 
     with ui.right_drawer().classes('bg-blue-100 dark:bg-gray-800').set_value(False) as right_drawer:
