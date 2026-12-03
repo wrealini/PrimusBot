@@ -40,7 +40,7 @@ oauth.register(
 DEFAULT_PFP = 'https://i.imgur.com/tdi3NGa.png'
 
 def model_name(e):
-    return e.name
+    return str(e.name).lower()
 
 @ui.page('/')
 async def main(request: Request) -> RedirectResponse | None:
@@ -228,6 +228,8 @@ async def main(request: Request) -> RedirectResponse | None:
                                     my_pcs_lbls[pcsradio.value.id].set_text(pcsradio.value.name)
                                     stepper.next()
                             pcntextbox.on('keydown.enter',update_pc_name)
+                            with ui.stepper_navigation():
+                                ui.button('Next', on_click=stepper.next)
                         with ui.step('Ingredients'):
                             ui.label('Mix the ingredients')
                             with ui.stepper_navigation():
