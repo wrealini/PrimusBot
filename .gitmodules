@@ -1,0 +1,3 @@
+[submodule "wa-tools"]
+	path = wa-tools
+	url = https://github.com/Tillerz/wa-tools.git
